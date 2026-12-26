@@ -1,0 +1,10 @@
+[package]
+name = "tylerdoom-web"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tylerdoom = { path = "../game" }

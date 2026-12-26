@@ -1,0 +1,26 @@
+[package]
+name = "tylerdoom-desktop"
+description = "TYLER DOOM for Linux, Windows and macOS"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "tylerdoom"
+path = "src/main.rs"
+
+[features]
+default = ["webcam"]
+webcam = ["dep:nokhwa"]
+
+[dependencies]
+tylerdoom = { path = "../game" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+cpal = "0.18"
+nokhwa = { version = "0.10", features = ["input-native"], optional = true }
+softbuffer = "0.4"
+ureq = "3"
+winit = "0.30"
+
+# PipeWire and PulseAudio systems don't always route ALSA's default device to them.
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["pulseaudio"] }

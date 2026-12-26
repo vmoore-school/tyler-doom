@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/game", "crates/desktop", "crates/web"]
+default-members = ["crates/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[profile.dev]
+opt-level = 2 # it's a software renderer: unoptimised builds are unplayable
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

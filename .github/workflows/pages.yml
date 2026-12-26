@@ -1,4 +1,4 @@
-# Builds the browser version (tools/build_web.py) and publishes it to GitHub Pages.
+# Builds the browser version and publishes it to GitHub Pages.
 # Run it from the Actions tab ("Run workflow"). To publish on every push to main instead,
 # add `push: {branches: [main]}` under `on:`.
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
@@ -21,15 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg  # converts sounds to ogg for the browser
-      - run: pip install pygame pygbag==0.9.3
-      - run: python tools/build_web.py
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo test -p tylerdoom
+      - run: tools/build_web.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: build/pygbag/build/web
+          path: dist
 
   deploy:
     needs: build

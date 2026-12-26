@@ -11,7 +11,8 @@ __pycache__/
 venv/
 env/
 
-# Build output (web build from tools/build_web.py)
+# Build output
+/target/
 build/
 dist/
 

@@ -1,28 +1,47 @@
-# doom-claude
+# TYLER DOOM
 
-A Doom-style raycaster built with pygame (no other dependencies). Wave survival against your friends, with a Verity boss every 7 waves.
+A Doom-style raycaster. Wave survival against your friends, with a Verity boss every 7 waves. Written in Rust, for the
+desktop and the browser (WebAssembly).
+
+**Play it in the browser: https://vmoore-school.github.io/tyler-doom/**
 
 ## Run
+
+```
+cargo run --release
+```
+
+On Linux this needs a C compiler, clang (for the webcam) and the ALSA headers: `sudo dnf install gcc clang
+alsa-lib-devel pkgconf` or `sudo apt install build-essential clang libasound2-dev pkg-config`. On an immutable distro,
+do that and run `cargo` inside a distrobox/toolbox.
+
+The photos, sounds and font are built into the executable, so it can be copied anywhere. A webcam is optional (it's
+used for the status-bar face and the death screens); `--no-default-features` builds without that, or clang.
+
+## Web version
+
+```
+rustup target add wasm32-unknown-unknown
+tools/build_web.sh --serve    # build into dist/ and serve it at http://localhost:8000
+```
+
+`dist/` is a static site: three files, no npm or wasm-bindgen. To publish it on GitHub Pages: Settings -> Pages ->
+Source: GitHub Actions, then run the "Deploy web build" workflow from the Actions tab.
+
+Ctrl (slide) + W (forward) is "close tab" in most browsers. The page asks before closing in the middle of a round, and
+in fullscreen (from the settings menu) Chrome and Edge pass those keys to the game. Double-tapping a direction also
+slides.
+
+## Python version
+
+The original pygame version is still here: `main.py`, `engine/` and `assets/`. The website now uses the Rust version.
 
 ```
 pip install pygame
 python main.py
 ```
 
-A webcam is optional (used for the status-bar face and the death screens).
-
-## Web version
-
-The game also runs in the browser via [pygbag](https://github.com/pygame-web/pygbag) (Python + pygame compiled to WebAssembly):
-
-```
-pip install pygbag
-python tools/build_web.py --serve   # build and open http://localhost:8000
-```
-
-`tools/build_web.py` copies the game into `build/pygbag`, shrinks the photos there (37 MB -> ~2 MB; `assets/` itself is untouched), and builds `build/pygbag/build/web`, a static site. Click the page once to start (browsers need a click before they allow sound and mouse lock); Esc releases the mouse, Tab pauses. No webcam in the browser, so the face is a placeholder.
-
-To publish on GitHub Pages: Settings -> Pages -> Source: GitHub Actions, then run the "Deploy web build" workflow from the Actions tab.
+`python tools/build_web.py --serve` (needs `pip install pygbag`) still builds its browser version.
 
 ## Controls
 
@@ -45,12 +64,9 @@ To publish on GitHub Pages: Settings -> Pages -> Source: GitHub Actions, then ru
 
 ## Settings
 
-From the main or pause menu:
-
-- **Display**: windowed or fullscreen (fullscreen keeps the 16:10 picture, with black bars if your screen is a different shape). Not in the browser: use F11 there.
-- **Resolution**: the 3D view at *Retro* 320x200, *Medium* (half your window/screen resolution) or *Full* (your window/screen resolution; in the browser, the page's own pixel size). Higher looks sharper but runs slower; the HUD stays pixel art.
-
-Settings are saved to `settings.json` next to `main.py`.
+From the main or pause menu. **Display**: windowed or fullscreen. **Resolution**: the 3D view at *Retro* 320x200,
+*Medium* (half the window's) or *Full* (the window's own); the HUD stays pixel art. They're saved in
+`tylerdoom/settings.json` in your user config folder (`~/.config` on Linux), or by the browser.
 
 ## Leaderboard
 
@@ -78,13 +94,15 @@ Scores are stored in a free [Supabase](https://supabase.com) project. To set one
    ```
 
 2. From **Project Settings -> API**, copy the Project URL and the **anon / publishable** key into
-   `engine/leaderboard_config.py`.
+   the top of `crates/game/src/leaderboard.rs` (and `engine/leaderboard_config.py` for the Python version).
 
 The anon key is public by design: it ships inside the web page, and the Row Level Security rules above limit it
 to reading scores and adding sane-looking ones. **Never** put the `service_role` / secret key in the game or the repo.
 Since the game is open source, someone determined could still post a fake score by hand; delete junk rows from
 the Supabase dashboard (Table Editor). Free projects pause after about a week without activity; resume from
 the dashboard.
+
+To test without posting real scores, set `LEADERBOARD_URL` and `LEADERBOARD_KEY` (desktop only).
 
 ## Gameplay
 
@@ -100,6 +118,38 @@ the dashboard.
 - The radar (top right) shows which direction enemies are in. Up is the way you're facing; closer enemies show as bigger, brighter dots.
 
 ## Code layout
+
+| Path | Contents |
+|---|---|
+| `crates/game` | The whole game. Knows nothing about windows, sound cards or browsers |
+| `crates/desktop` | Desktop window, sound, webcam, network |
+| `crates/web`, `web/` | The WebAssembly module and the page around it |
+| `tools/` | `build_web.sh`, and `prepare_assets.py`, which shrinks the photos and sounds in `assets/` |
+
+In `crates/game/src`:
+
+| File | Contents |
+|---|---|
+| `game.rs` | Game state, input, waves, the per-frame update |
+| `hud.rs`, `menus.rs` | Status bar, radar, death screens; main, pause, settings, leaderboard and help screens |
+| `render.rs` | Raycaster for walls and sprites |
+| `world.rs` | Map (`LEVEL`), collision, pathfinding |
+| `entities.rs`, `boss.rs` | Player, enemies (`Face` x `Role`); Verity, his attacks and minions |
+| `weapons.rs`, `projectiles.rs`, `grapple.rs`, `pickups.rs` | As named |
+| `art.rs`, `sound.rs`, `font.rs`, `gfx.rs`, `rng.rs` | Generated sprites and sounds, photos, text, drawing |
+| `input.rs` | What the platform tells the game (`Event`) and what it asks for (`Cmd`) |
+
+`cargo test -p tylerdoom` plays the game headlessly. `cargo test -p tylerdoom -- --ignored render_frames` renders
+sprites and scenes to `target/frames/` to check by eye.
+
+To add a friend, add a `Face` (looks and stat tweaks in `entities.rs`, photo in `Art::load`). To add a fighting style,
+add a `Role` (stats, `think` and `perform_attack` in `entities.rs`, sprite in `art.rs`). To add a gun, add a
+`WeaponKind` and its `Spec` in `weapons.rs`, and its picture in `WeaponArt::new`.
+
+The font is FreeSansBold from [GNU FreeFont](https://www.gnu.org/software/freefont/) (GPL with a font exception), the
+one pygame uses.
+
+### Python version
 
 | File | Contents |
 |---|---|
